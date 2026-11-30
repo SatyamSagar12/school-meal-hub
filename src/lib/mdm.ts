@@ -424,7 +424,11 @@ export interface ScopedExpenseRow {
  * Apportioning by share means the two tier reports always add back up to the
  * combined one, which is the property that matters for reconciliation.
  */
-export function scopeExpenseRow(r: DailyExpense, scope: ReportScope): ScopedExpenseRow {
+export function scopeExpenseRow(
+  r: DailyExpense,
+  scope: ReportScope,
+  rates: MealRates = DEFAULT_SETTINGS,
+): ScopedExpenseRow {
   const date = r.expense_date;
   const present = num(r.present_count);
   const riceKg = num(r.rice_kg);
@@ -462,12 +466,24 @@ export function scopeExpenseRow(r: DailyExpense, scope: ReportScope): ScopedExpe
   const dalShare = dalKg > 0 ? tierDalKg / dalKg : 0;
   const vegShare = vegKg > 0 ? tierVegKg / vegKg : 0;
 
+  // Budget, masala and fuel are per-student rupee rates that differ by tier, so a
+  // tier's part is its own headcount times its own rate, not a headcount share of
+  // the day's total. Upper primary is computed from its rates and primary keeps
+  // the remainder, so the two tiers always add up to the saved school-wide figure.
+  // (A per-class budget override on an upper primary class is not visible in the
+  // saved row; such a day still adds up, but its split uses the tier rate.)
+  const upperRate = rates.upper_primary;
+  const tierPart = (total: number, upperPerStudent: number) => {
+    const upperPart = Math.min(total, presentUpper * upperPerStudent);
+    return round2(upper ? upperPart : Math.max(0, total - upperPart));
+  };
+
   const dalCost = round2(num(r.dal_cost) * dalShare);
   const vegCost = round2(num(r.veg_cost) * vegShare);
-  const masalaCost = round2(num(r.masala_cost) * presentShare);
-  const fuelCost = round2(num(r.fuel_cost) * presentShare);
+  const masalaCost = tierPart(num(r.masala_cost), upperRate.masala_per_student);
+  const fuelCost = tierPart(num(r.fuel_cost), upperRate.fuel_per_student);
   const miscCost = round2(num(r.misc_cost) * presentShare);
-  const budget = round2(num(r.budget) * presentShare);
+  const budget = tierPart(num(r.budget), upperRate.budget_per_student);
   const totalExpense = round2(dalCost + vegCost + masalaCost + fuelCost + miscCost);
 
   return {
