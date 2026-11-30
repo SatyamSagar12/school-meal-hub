@@ -32,6 +32,7 @@ import {
   round3,
   scopeExpenseRow,
   todayISO,
+  toRates,
 } from "@/lib/mdm";
 
 export const Route = createFileRoute("/_authenticated/reports")({
@@ -88,7 +89,8 @@ function ReportsPage() {
 
   // Every figure below reads the scoped view, so switching scope re-reports the
   // same days as primary-only, upper-primary-only or the whole school.
-  const scoped = rows.map((r) => scopeExpenseRow(r, scope));
+  const rates = toRates(settings);
+  const scoped = rows.map((r) => scopeExpenseRow(r, scope, rates));
 
   const totals = scoped.reduce(
     (acc, r) => ({
@@ -239,7 +241,7 @@ function ReportsPage() {
           ...(scope === "combined"
             ? []
             : [
-                "Note: dal and vegetable costs are apportioned by this tier's share of the day's quantity; masala, fuel, other and budget by its share of attendance.",
+                "Note: budget, masala and fuel use this tier's own per-student rates; dal and vegetable costs are apportioned by its share of the day's quantity, and other costs by its share of attendance.",
               ]),
         ],
       });
@@ -438,9 +440,10 @@ function ReportsPage() {
 
       {scope !== "combined" && !isLoading && !!tableRows.length && (
         <p className="mt-3 text-xs text-muted-foreground">
-          Quantities are exact per tier. Dal and vegetable costs are apportioned by this tier&apos;s
-          share of the day&apos;s quantity; masala, fuel, other and budget by its share of
-          attendance — so the two tier reports add back up to the combined one.
+          Quantities are exact per tier. Budget, masala and fuel use this tier&apos;s own
+          per-student rates; dal and vegetable costs are apportioned by its share of the day&apos;s
+          quantity, and other costs by its share of attendance — so the two tier reports add back up
+          to the combined one.
         </p>
       )}
     </>
