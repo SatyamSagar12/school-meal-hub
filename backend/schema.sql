@@ -15,7 +15,8 @@ CREATE TABLE IF NOT EXISTS users (
   password_hash TEXT NOT NULL,
   full_name TEXT NOT NULL DEFAULT '',
   created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL
+  updated_at TEXT NOT NULL,
+  last_seen_at TEXT -- last sign-in or session refresh (about hourly while the app is open)
 );
 
 -- One school per user account.

@@ -1,6 +1,6 @@
 // School administration (/api/school, /api/account): staff list, adding staff
 // accounts (admin only), password resets, removing staff, and deleting one's own account.
-import { createUser, getUserByEmail, hashPassword } from "./auth.js";
+import { createUser, getUserByEmail, hashPassword, isPlatformAdmin } from "./auth.js";
 import { ApiError, json, nowIso, readJson } from "./http.js";
 
 const requireAdmin = (who) => {
@@ -28,7 +28,7 @@ export async function handleSchool(request, env, path, who) {
     )
       .bind(who.schoolId)
       .all();
-    return json({ id: school.id, name: school.name, role: who.role, members });
+    return json({ id: school.id, name: school.name, role: who.role, members, platform_admin: isPlatformAdmin(env, who.email) });
   }
 
   // The admin creates a staff (or co-admin) login for their own school.

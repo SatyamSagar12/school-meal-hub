@@ -16,6 +16,8 @@ export interface SchoolInfo {
   name: string;
   role: "admin" | "staff";
   members: SchoolMember[];
+  /** True for the app's owner (PLATFORM_ADMINS): shows the Platform page. */
+  platform_admin?: boolean;
 }
 
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -93,4 +95,41 @@ export const importLegacyChunk = (token: string, table: string, offset: number) 
   call<{ imported: number; next: number | null }>("/api/import-legacy/chunk", {
     method: "POST",
     body: JSON.stringify({ token, table, offset }),
+  });
+
+export interface PlatformSchool {
+  id: string;
+  name: string;
+  created_at: string;
+  people: number;
+  students: number;
+  last_seen_at: string | null;
+  last_meal_date: string | null;
+  meal_days_30d: number;
+  admin_name: string | null;
+  admin_email: string | null;
+}
+
+export interface PlatformOverview {
+  generated_at: string;
+  totals: {
+    schools: number;
+    people: number;
+    students: number;
+    people_active_7d: number;
+    schools_active_7d: number;
+    schools_new_30d: number;
+    meal_days: number;
+    meal_days_today: number;
+    meals_30d: number;
+  };
+  schools: PlatformSchool[];
+  signups: { day: string; schools: number }[];
+}
+
+export const platformQuery = () =>
+  queryOptions({
+    queryKey: ["platform"],
+    queryFn: () => call<PlatformOverview>("/api/platform/overview"),
+    refetchInterval: 60_000,
   });

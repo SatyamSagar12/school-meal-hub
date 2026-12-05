@@ -72,6 +72,15 @@ export async function caller(request, env) {
   return m ? { userId: claims.sub, schoolId: m.school_id, role: m.role, email: claims.email } : null;
 }
 
+/** True when this email is listed in the PLATFORM_ADMINS secret (comma-separated). */
+export function isPlatformAdmin(env, email) {
+  const list = String(env.PLATFORM_ADMINS || "")
+    .split(",")
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+  return !!email && list.includes(String(email).toLowerCase());
+}
+
 /* --------------------------------- sessions ------------------------------- */
 
 async function sha256Hex(text) {
@@ -102,9 +111,14 @@ async function issueSession(env, u) {
     env.JWT_SECRET,
   );
   const refresh_token = randomToken();
-  await env.DB.prepare("INSERT INTO refresh_tokens (token_hash, user_id, expires_at) VALUES (?, ?, ?)")
-    .bind(await sha256Hex(refresh_token), u.id, now + REFRESH_TTL)
-    .run();
+  await env.DB.batch([
+    env.DB.prepare("INSERT INTO refresh_tokens (token_hash, user_id, expires_at) VALUES (?, ?, ?)").bind(
+      await sha256Hex(refresh_token),
+      u.id,
+      now + REFRESH_TTL,
+    ),
+    env.DB.prepare("UPDATE users SET last_seen_at = ? WHERE id = ?").bind(nowIso(), u.id),
+  ]);
   return json({
     access_token,
     token_type: "bearer",
