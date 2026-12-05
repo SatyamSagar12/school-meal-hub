@@ -54,6 +54,9 @@ import {
   TIERS,
   todayISO,
   toRates,
+  EGG_FRUIT_RATE,
+  eggFruitCost,
+  isEggFruitDay,
 } from "@/lib/mdm";
 import { expenseSchema, type ExpenseFormValues } from "@/lib/schemas";
 
@@ -292,7 +295,10 @@ function ExpensesPage() {
                     <FormControl>
                       <Input type="number" step="0.01" min="0" {...field} />
                     </FormControl>
-                    <FormDescription>Optional extras such as eggs or fruit</FormDescription>
+                    <FormDescription>
+                      Optional extras. Eggs &amp; fruits on Mondays and Fridays are added
+                      automatically ({inr(EGG_FRUIT_RATE)} per student).
+                    </FormDescription>
                     <FormMessage />
                   </FormItem>
                 )}
@@ -382,6 +388,19 @@ function ExpensesPage() {
             >
               {inr(calc.creditsSaved)}
             </span>
+          </div>
+          <div className="mt-3 rounded-xl border border-border px-3 py-2.5">
+            <div className="flex items-center justify-between">
+              <span className="text-sm font-semibold">Eggs &amp; fruits</span>
+              <span className="text-base font-bold tabular-nums">
+                {inr(eggFruitCost(date, present))}
+              </span>
+            </div>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              {isEggFruitDay(date)
+                ? `${present} present × ${inr(EGG_FRUIT_RATE)} — separate eggs & fruits budget, not included in the totals above.`
+                : `Served on Mondays and Fridays only (${inr(EGG_FRUIT_RATE)} per student present).`}
+            </p>
           </div>
         </Card>
       </div>
