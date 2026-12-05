@@ -101,6 +101,7 @@ export const signInSchema = z.object({
 
 export const signUpSchema = signInSchema.extend({
   full_name: z.string().trim().min(2, "Enter your name").max(120),
+  school_name: z.string().trim().min(2, "Enter your school's name").max(160),
 });
 
 export const emailSchema = z.object({

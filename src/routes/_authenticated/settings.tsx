@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/app-shell";
+import { SchoolAdmin } from "@/components/school-admin";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -373,6 +374,8 @@ function SettingsPage() {
           </>
         )}
       </Card>
+
+      <SchoolAdmin myUserId={me?.id} />
 
       <Card className="mt-4 p-5">
         <h2 className="text-sm font-semibold">Recent activity</h2>

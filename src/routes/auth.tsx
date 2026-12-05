@@ -19,7 +19,7 @@ import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { supabase } from "@/integrations/supabase/client";
 import { publicOrigin } from "@/lib/native";
-import { emailSchema, signInSchema, signUpSchema } from "@/lib/schemas";
+import { signInSchema, signUpSchema } from "@/lib/schemas";
 
 export const Route = createFileRoute("/auth")({
   head: () => ({
@@ -53,11 +53,7 @@ function AuthPage() {
   });
   const signUpForm = useForm<z.input<typeof signUpSchema>>({
     resolver: zodResolver(signUpSchema),
-    defaultValues: { full_name: "", email: "", password: "" },
-  });
-  const forgotForm = useForm<z.input<typeof emailSchema>>({
-    resolver: zodResolver(emailSchema),
-    defaultValues: { email: "" },
+    defaultValues: { full_name: "", school_name: "", email: "", password: "" },
   });
 
   async function onSignIn(values: z.output<typeof signInSchema>) {
@@ -76,24 +72,13 @@ function AuthPage() {
       password: values.password,
       options: {
         emailRedirectTo: `${publicOrigin()}/dashboard`,
-        data: { full_name: values.full_name },
+        data: { full_name: values.full_name, school_name: values.school_name },
       },
     });
     setBusy(false);
     if (error) return toast.error(error.message);
-    toast.success("Account created. You can sign in now.");
-    setMode("signin");
-  }
-
-  async function onForgot(values: z.output<typeof emailSchema>) {
-    setBusy(true);
-    const { error } = await supabase.auth.resetPasswordForEmail(values.email, {
-      redirectTo: `${publicOrigin()}/reset-password`,
-    });
-    setBusy(false);
-    if (error) return toast.error(error.message);
-    toast.success("Password reset link sent to your email");
-    setForgot(false);
+    toast.success(`${values.school_name} is registered. Welcome!`);
+    navigate({ to: "/dashboard", replace: true });
   }
 
   return (
@@ -109,50 +94,24 @@ function AuthPage() {
 
         <Card className="p-6 shadow-float">
           {forgot ? (
-            <Form {...forgotForm}>
-              <form onSubmit={forgotForm.handleSubmit(onForgot)} className="space-y-4">
-                <div>
-                  <h2 className="text-base font-semibold">Reset your password</h2>
-                  <p className="text-sm text-muted-foreground">
-                    We'll email you a secure link to set a new password.
-                  </p>
-                </div>
-                <FormField
-                  control={forgotForm.control}
-                  name="email"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Email</FormLabel>
-                      <FormControl>
-                        <Input
-                          type="email"
-                          autoComplete="email"
-                          placeholder="you@school.edu"
-                          {...field}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <Button type="submit" className="w-full" disabled={busy}>
-                  {busy ? "Sending…" : "Send reset link"}
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  className="w-full"
-                  onClick={() => setForgot(false)}
-                >
-                  Back to sign in
-                </Button>
-              </form>
-            </Form>
+            <div className="space-y-4">
+              <div>
+                <h2 className="text-base font-semibold">Forgot your password?</h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Ask your school&apos;s admin to set a new password for you in{" "}
+                  <span className="font-medium text-foreground">Settings → School staff</span>. If
+                  you are the admin and cannot sign in, contact support.
+                </p>
+              </div>
+              <Button type="button" className="w-full" onClick={() => setForgot(false)}>
+                Back to sign in
+              </Button>
+            </div>
           ) : (
             <Tabs value={mode} onValueChange={(v) => setMode(v as "signin" | "signup")}>
               <TabsList className="grid w-full grid-cols-2">
                 <TabsTrigger value="signin">Sign in</TabsTrigger>
-                <TabsTrigger value="signup">Create account</TabsTrigger>
+                <TabsTrigger value="signup">Register school</TabsTrigger>
               </TabsList>
 
               <TabsContent value="signin" className="mt-5">
@@ -201,6 +160,23 @@ function AuthPage() {
               <TabsContent value="signup" className="mt-5">
                 <Form {...signUpForm}>
                   <form onSubmit={signUpForm.handleSubmit(onSignUp)} className="space-y-4">
+                    <p className="text-xs text-muted-foreground">
+                      Registers a new school. You become its admin and can add your staff in
+                      Settings.
+                    </p>
+                    <FormField
+                      control={signUpForm.control}
+                      name="school_name"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>School name</FormLabel>
+                          <FormControl>
+                            <Input autoComplete="organization" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
                     <FormField
                       control={signUpForm.control}
                       name="full_name"
@@ -241,7 +217,7 @@ function AuthPage() {
                       )}
                     />
                     <Button type="submit" className="w-full" disabled={busy}>
-                      {busy ? "Creating…" : "Create staff account"}
+                      {busy ? "Registering…" : "Register school"}
                     </Button>
                   </form>
                 </Form>

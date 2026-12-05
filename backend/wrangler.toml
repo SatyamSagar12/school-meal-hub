@@ -1,0 +1,10 @@
+# Cloudflare Pages project for the Mid-Day Meal Manager API (D1-backed).
+# Deploy: npx wrangler pages deploy public --project-name school-meal-hub-api --branch main
+name = "school-meal-hub-api"
+pages_build_output_dir = "public"
+compatibility_date = "2026-10-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "mdm"
+database_id = "909d49e5-2819-4309-801b-a2af283da4d3"

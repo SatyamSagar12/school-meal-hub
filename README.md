@@ -63,11 +63,22 @@ The website is also published on Cloudflare Pages at https://school-meal-hub.pag
 `CLOUDFLARE_API_TOKEN` (with "Cloudflare Pages: Edit" permission) and `CLOUDFLARE_ACCOUNT_ID`
 repository secrets are added under Settings → Secrets and variables → Actions.
 
-## Supabase gateway (for Indian networks)
+## Back end: Cloudflare Pages Functions + D1
 
-Several Indian internet providers (Jio, Airtel, ACT) block `*.supabase.co`, where Lovable
-Cloud keeps this app's database, so sign-in fails with "Failed to fetch". The Android app and
-the Cloudflare website therefore talk to `https://school-meal-hub-api.pages.dev`, a small Cloudflare Pages
-Function in `supabase-gateway/` that forwards those requests to the Supabase project. The
-Lovable-hosted website still calls Supabase directly, so on those networks use the app or
-https://school-meal-hub.pages.dev instead.
+The app's data and sign-in run on Cloudflare: `backend/` is a Pages Function with a D1
+(SQLite) database, deployed at `https://school-meal-hub-api.pages.dev`. It answers the same
+requests as Supabase, so the app keeps using the Supabase client library unchanged.
+
+- **Schools are separate.** Registering creates a new school (with default rates) and makes you
+  its admin; every row carries a `school_id`, and the API limits every read and write to the
+  signed-in user's school.
+- **Staff** are added by the school's admin in Settings → School staff, who can also reset their
+  passwords, change roles and remove them. Anyone can change their own password or delete
+  their account in Settings.
+- **Run locally:** `cd backend && npx wrangler d1 execute mdm --local --file schema.sql`, put
+  `JWT_SECRET=…` in `backend/.dev.vars`, then `npx wrangler pages dev public --d1 DB=<database id>`.
+- **Deploy:** `npx wrangler pages deploy public --project-name school-meal-hub-api --branch main`
+  from `backend/` (the Cloudflare workflow does this on pushes to `main`). Secrets:
+  `JWT_SECRET` (`wrangler pages secret put`).
+- Schema changes: edit `backend/schema.sql` and apply with
+  `npx wrangler d1 execute mdm --remote --file …`.
