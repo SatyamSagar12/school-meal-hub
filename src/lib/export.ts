@@ -24,6 +24,8 @@ export function exportPdf(opts: {
   subtitle?: string;
   columns: string[];
   rows: (string | number)[][];
+  /** Optional totals row printed at the bottom of the table. */
+  foot?: (string | number)[];
   fileName: string;
   summary?: string[];
   landscape?: boolean;
@@ -46,9 +48,11 @@ export function exportPdf(opts: {
   autoTable(doc, {
     head: [opts.columns.map(pdfText)],
     body: opts.rows.map((row) => row.map(pdfText)),
+    ...(opts.foot ? { foot: [opts.foot.map(pdfText)], showFoot: "lastPage" as const } : {}),
     startY,
     styles: { fontSize: 8, cellPadding: 2 },
     headStyles: { fillColor: [37, 99, 235], textColor: 255 },
+    footStyles: { fillColor: [226, 232, 240], textColor: 20, fontStyle: "bold" },
     alternateRowStyles: { fillColor: [244, 247, 252] },
   });
   return saveFile(doc.output("blob"), `${opts.fileName}.pdf`);

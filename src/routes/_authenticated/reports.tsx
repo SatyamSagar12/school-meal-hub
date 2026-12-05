@@ -30,6 +30,8 @@ import {
   prettyDate,
   round2,
   round3,
+  EGG_FRUIT_RATE,
+  isEggFruitDay,
   scopeExpenseRow,
   todayISO,
   toRates,
@@ -101,8 +103,22 @@ function ReportsPage() {
       expense: acc.expense + r.totalExpense,
       budget: acc.budget + r.budget,
       credits: acc.credits + r.creditsSaved,
+      eggFruit: acc.eggFruit + r.eggFruitCost,
+      eggFruitDays: acc.eggFruitDays + (isEggFruitDay(r.date) ? 1 : 0),
+      eggFruitMeals: acc.eggFruitMeals + (isEggFruitDay(r.date) ? r.present : 0),
     }),
-    { present: 0, rice: 0, dal: 0, veg: 0, expense: 0, budget: 0, credits: 0 },
+    {
+      present: 0,
+      rice: 0,
+      dal: 0,
+      veg: 0,
+      expense: 0,
+      budget: 0,
+      credits: 0,
+      eggFruit: 0,
+      eggFruitDays: 0,
+      eggFruitMeals: 0,
+    },
   );
 
   // The combined report keeps its per-tier columns; those split totals come from
@@ -166,6 +182,7 @@ function ReportsPage() {
     "Total ₹",
     "Budget ₹",
     "Credits ₹",
+    "Eggs & fruits ₹",
   ];
 
   const tableRows = scoped.map((s, i) => {
@@ -200,14 +217,25 @@ function ReportsPage() {
       s.totalExpense,
       s.budget,
       s.creditsSaved,
+      s.eggFruitCost,
     ];
   });
+
+  // Grand total of every column, shown under the table and in both exports.
+  const totalRow: (string | number)[] = columns.map((c, i) => {
+    if (i === 0) return "Total";
+    const sum = tableRows.reduce((acc, r) => acc + Number(r[i] ?? 0), 0);
+    return c.includes("(kg)") ? round3(sum) : c.includes("₹") ? round2(sum) : Math.round(sum);
+  });
+  const showTotalRow = tableRows.length > 1;
 
   async function handleExcel() {
     if (!tableRows.length) return toast.error("There is no data in this range to export");
     try {
       await exportExcel(
-        tableRows.map((r) => Object.fromEntries(columns.map((c, i) => [c, r[i]]))),
+        [...tableRows, ...(showTotalRow ? [totalRow] : [])].map((r) =>
+          Object.fromEntries(columns.map((c, i) => [c, r[i]])),
+        ),
         fileName,
         `${scopeLabel} report`,
       );
@@ -225,6 +253,7 @@ function ReportsPage() {
         subtitle: `Mid-day meal report · ${scopeLabel} · ${periodLabel}`,
         columns,
         rows: tableRows,
+        foot: showTotalRow ? totalRow : undefined,
         fileName,
         landscape: true,
         summary: [
@@ -238,6 +267,7 @@ function ReportsPage() {
             : []),
           `Rice: ${round3(totals.rice)} kg    Dal: ${round3(totals.dal)} kg    Vegetables: ${round3(totals.veg)} kg`,
           `Expenditure: ${inr(round2(totals.expense))}    Budget: ${inr(round2(totals.budget))}    Credits saved: ${inr(round2(totals.credits))}`,
+          `Eggs & fruits (Mondays and Fridays, ${inr(EGG_FRUIT_RATE)} per student, separate budget): ${inr(round2(totals.eggFruit))} for ${totals.eggFruitMeals} meals`,
           ...(scope === "combined"
             ? []
             : [
@@ -359,7 +389,7 @@ function ReportsPage() {
         )}
       </Card>
 
-      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
         <StatCard
           label={scope === "combined" ? "Meals served" : `Meals served · ${scopeLabel}`}
           value={totals.present}
@@ -367,6 +397,17 @@ function ReportsPage() {
             scope === "combined"
               ? `${attendancePct}% attendance`
               : `of ${tierTotals.presentPrimary + tierTotals.presentUpper} school-wide`
+          }
+          loading={isLoading}
+        />
+        <StatCard
+          label="Eggs & fruits"
+          value={inr(round2(totals.eggFruit))}
+          tone="warning"
+          hint={
+            totals.eggFruitDays > 0
+              ? `${totals.eggFruitMeals} meals on ${totals.eggFruitDays} Mon/Fri × ${inr(EGG_FRUIT_RATE)}`
+              : `Mondays & Fridays only · ${inr(EGG_FRUIT_RATE)} per student`
           }
           loading={isLoading}
         />
@@ -433,6 +474,15 @@ function ReportsPage() {
                   ))}
                 </TableRow>
               ))}
+              {!isLoading && showTotalRow && (
+                <TableRow className="border-t-2 bg-muted/60 font-semibold hover:bg-muted/60">
+                  {totalRow.map((cell, i) => (
+                    <TableCell key={i} className={i === 0 ? "" : "text-right tabular-nums"}>
+                      {cell}
+                    </TableCell>
+                  ))}
+                </TableRow>
+              )}
             </TableBody>
           </Table>
         </div>

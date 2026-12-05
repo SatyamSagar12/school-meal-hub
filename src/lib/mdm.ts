@@ -382,6 +382,28 @@ export function prettyDate(iso: string): string {
  * Which slice of a saved day a report is showing. "combined" is the whole
  * school — the grand totals exactly as they were saved.
  */
+/* ---------------------------- eggs and fruits ---------------------------- */
+
+/**
+ * Eggs and fruits are a separate grant: ₹6 per student present, served on
+ * Mondays and Fridays, the same for primary and upper primary. It has its own
+ * budget, so it is reported alongside — not inside — the cooking-cost
+ * expenditure, budget and credits. It is derived from each day's saved
+ * attendance, so earlier Mondays and Fridays are covered without re-entry.
+ */
+export const EGG_FRUIT_RATE = 6;
+const EGG_FRUIT_WEEKDAYS = [1, 5]; // Monday, Friday
+
+export function isEggFruitDay(dateISO: string): boolean {
+  const [y, m, d] = dateISO.split("-").map(Number);
+  if (!y || !m || !d) return false;
+  return EGG_FRUIT_WEEKDAYS.includes(new Date(Date.UTC(y, m - 1, d)).getUTCDay());
+}
+
+export function eggFruitCost(dateISO: string, present: number): number {
+  return isEggFruitDay(dateISO) ? round2(present * EGG_FRUIT_RATE) : 0;
+}
+
 export type ReportScope = "combined" | Tier;
 
 export const REPORT_SCOPE_LABEL: Record<ReportScope, string> = {
@@ -405,6 +427,8 @@ export interface ScopedExpenseRow {
   totalExpense: number;
   budget: number;
   creditsSaved: number;
+  /** Eggs and fruits for the day (Mondays and Fridays only); separate from totalExpense. */
+  eggFruitCost: number;
 }
 
 /**
@@ -450,6 +474,7 @@ export function scopeExpenseRow(
       totalExpense: num(r.total_expense),
       budget: num(r.budget),
       creditsSaved: num(r.credits_saved),
+      eggFruitCost: eggFruitCost(date, present),
     };
   }
 
@@ -500,5 +525,6 @@ export function scopeExpenseRow(
     totalExpense,
     budget,
     creditsSaved: round2(budget - totalExpense),
+    eggFruitCost: eggFruitCost(date, tierPresent),
   };
 }
