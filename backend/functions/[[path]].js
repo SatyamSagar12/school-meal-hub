@@ -4,6 +4,7 @@
 //   /api/*       school administration and account deletion
 import { caller, handleAuth } from "../lib/auth.js";
 import { ApiError, cors, json } from "../lib/http.js";
+import { handleLegacyImport } from "../lib/legacy-import.js";
 import { handleRest } from "../lib/rest.js";
 import { handleSchool } from "../lib/school.js";
 
@@ -17,6 +18,7 @@ async function route(request, env) {
     const who = await caller(request, env);
     if (!who) throw new ApiError(401, "Sign in again: your session has expired", "PGRST301");
     if (path.startsWith("/rest/v1/")) return handleRest(request, env, decodeURIComponent(path.slice("/rest/v1/".length)), who);
+    if (path.startsWith("/api/import-legacy/")) return handleLegacyImport(request, env, path, who);
     return handleSchool(request, env, path, who);
   }
 

@@ -65,3 +65,32 @@ export const removeMember = (userId: string) =>
 
 export const deleteMyAccount = () =>
   call<{ ok: true; school_deleted: boolean }>("/api/account", { method: "DELETE" });
+
+export const LEGACY_TABLES = [
+  "students",
+  "attendance",
+  "class_attendance",
+  "daily_expenses",
+  "class_rates",
+  "audit_logs",
+] as const;
+
+export interface LegacyPerson {
+  full_name: string;
+  email: string;
+  role: "admin" | "staff";
+}
+
+/** Signs in to the old app and checks this school is empty; copies settings. */
+export const startLegacyImport = (email: string, password: string) =>
+  call<{ token: string; tables: Record<string, number>; people: LegacyPerson[] }>(
+    "/api/import-legacy/start",
+    { method: "POST", body: JSON.stringify({ email, password }) },
+  );
+
+/** Copies one page (200 rows) of one table. */
+export const importLegacyChunk = (token: string, table: string, offset: number) =>
+  call<{ imported: number; next: number | null }>("/api/import-legacy/chunk", {
+    method: "POST",
+    body: JSON.stringify({ token, table, offset }),
+  });
