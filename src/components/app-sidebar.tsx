@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query";
 import { Link, useRouterState } from "@tanstack/react-router";
 import {
   LayoutDashboard,
@@ -7,6 +8,7 @@ import {
   FileBarChart,
   Settings as SettingsIcon,
   UtensilsCrossed,
+  Globe,
 } from "lucide-react";
 import {
   Sidebar,
@@ -20,6 +22,7 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar";
+import { schoolQuery } from "@/lib/school-api";
 
 const items = [
   { title: "Dashboard", url: "/dashboard", icon: LayoutDashboard },
@@ -30,10 +33,14 @@ const items = [
   { title: "Settings", url: "/settings", icon: SettingsIcon },
 ] as const;
 
+const platformItem = { title: "Platform", url: "/platform", icon: Globe } as const;
+
 export function AppSidebar({ schoolName }: { schoolName: string }) {
   const { state, isMobile, setOpenMobile } = useSidebar();
   const collapsed = state === "collapsed";
   const pathname = useRouterState({ select: (r) => r.location.pathname });
+  const { data: school } = useQuery(schoolQuery());
+  const links = school?.platform_admin ? [...items, platformItem] : items;
 
   return (
     <Sidebar collapsible="icon">
@@ -56,7 +63,7 @@ export function AppSidebar({ schoolName }: { schoolName: string }) {
           <SidebarGroupLabel>Workspace</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
-              {items.map((item) => (
+              {links.map((item) => (
                 <SidebarMenuItem key={item.url}>
                   <SidebarMenuButton
                     asChild
