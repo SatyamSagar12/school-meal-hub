@@ -25,6 +25,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { LegacyImport } from "@/components/legacy-import";
 import { supabase } from "@/integrations/supabase/client";
 import {
   addMember,
@@ -174,6 +175,8 @@ export function SchoolAdmin({ myUserId }: { myUserId?: string }) {
           ))}
         </ul>
       </Card>
+
+      {isAdmin && <LegacyImport />}
 
       <Card className="mt-4 p-5">
         <h2 className="text-sm font-semibold">Change my password</h2>
