@@ -4,7 +4,6 @@
 //   /api/*       school administration and account deletion
 import { caller, handleAuth } from "../lib/auth.js";
 import { ApiError, cors, json } from "../lib/http.js";
-import { handleMigrate } from "../lib/migrate.js";
 import { handleRest } from "../lib/rest.js";
 import { handleSchool } from "../lib/school.js";
 
@@ -13,7 +12,6 @@ async function route(request, env) {
   const path = url.pathname.replace(/\/+$/, "") || "/";
 
   if (path.startsWith("/auth/v1/")) return handleAuth(request, env, path.slice("/auth/v1".length));
-  if (path === "/api/admin/migrate" && (request.method === "POST" || request.method === "GET")) return handleMigrate(request, env);
 
   if (path.startsWith("/rest/v1/") || path.startsWith("/api/")) {
     const who = await caller(request, env);
