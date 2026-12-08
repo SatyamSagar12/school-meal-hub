@@ -16,6 +16,57 @@ async function memberOfSchool(env, who, userId) {
 const adminCount = async (env, schoolId) =>
   (await env.DB.prepare("SELECT COUNT(*) AS n FROM memberships WHERE school_id = ? AND role = 'admin'").bind(schoolId).first()).n;
 
+const RECORD_TABLES = ["students", "attendance", "class_attendance", "daily_expenses", "class_rates"];
+
+/**
+ * The email already has a login. Common case: a teacher tapped "Register school" by mistake
+ * and made their own empty school. If they are the only member of a school with no records,
+ * the admin may bring them into this school (after confirming). Their old school is left in
+ * place (never deleted) and they keep their own password. Anyone else stays where they are.
+ */
+async function addExistingUser(env, who, user, role, confirmed) {
+  const m = await env.DB.prepare("SELECT school_id FROM memberships WHERE user_id = ?").bind(user.id).first();
+  if (m?.school_id === who.schoolId) throw new ApiError(409, "This person is already in your school");
+  if (m) {
+    const others = (await env.DB.prepare("SELECT COUNT(*) AS n FROM memberships WHERE school_id = ? AND user_id <> ?").bind(m.school_id, user.id).first()).n;
+    let hasRecords = false;
+    for (const t of RECORD_TABLES) {
+      if (await env.DB.prepare(`SELECT 1 FROM "${t}" WHERE school_id = ? LIMIT 1`).bind(m.school_id).first()) {
+        hasRecords = true;
+        break;
+      }
+    }
+    if (others > 0 || hasRecords) {
+      throw new ApiError(409, "This email is already used by another school that has its own records or staff, so it can't be added here. Use a different email for this person.");
+    }
+  }
+  const school = m ? await env.DB.prepare("SELECT name FROM schools WHERE id = ?").bind(m.school_id).first() : null;
+  if (!confirmed) {
+    throw new ApiError(
+      409,
+      school
+        ? `${user.full_name || user.email} already registered their own school "${school.name}", which is empty. Add them to your school instead? They will leave that school (it is not deleted) and keep their current password.`
+        : `${user.full_name || user.email} already has a login. Add them to your school? They keep their current password.`,
+      "existing_user_can_join",
+    );
+  }
+  const ts = nowIso();
+  const stmts = [];
+  if (m) {
+    stmts.push(env.DB.prepare("UPDATE memberships SET school_id = ?, role = ? WHERE user_id = ?").bind(who.schoolId, role, user.id));
+  } else {
+    stmts.push(env.DB.prepare("INSERT INTO memberships (user_id, school_id, role, created_at) VALUES (?, ?, ?, ?)").bind(user.id, who.schoolId, role, ts));
+  }
+  stmts.push(
+    env.DB.prepare("INSERT INTO audit_logs (id, school_id, user_id, action, entity, entity_id, details, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").bind(
+      crypto.randomUUID(), who.schoolId, who.userId, "add_existing_staff", "memberships", user.id,
+      JSON.stringify({ email: user.email, role, previous_school: school?.name ?? null }), ts,
+    ),
+  );
+  await env.DB.batch(stmts);
+  return json({ ok: true, user_id: user.id, moved: true, kept_password: true }, 201);
+}
+
 export async function handleSchool(request, env, path, who) {
   const method = request.method;
 
@@ -41,8 +92,9 @@ export async function handleSchool(request, env, path, who) {
     const role = body.role === "admin" ? "admin" : "staff";
     if (fullName.length < 2) throw new ApiError(422, "Enter the staff member's name");
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new ApiError(422, "Enter a valid email address");
+    const existing = await getUserByEmail(env, email);
+    if (existing) return addExistingUser(env, who, existing, role, body.move_existing === true);
     if (password.length < 6) throw new ApiError(422, "Password should be at least 6 characters.");
-    if (await getUserByEmail(env, email)) throw new ApiError(409, "An account with this email already exists");
     const userId = await createUser(env, { email, password, fullName, schoolId: who.schoolId, role });
     return json({ ok: true, user_id: userId }, 201);
   }
