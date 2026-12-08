@@ -29,6 +29,7 @@ import { LegacyImport } from "@/components/legacy-import";
 import { supabase } from "@/integrations/supabase/client";
 import {
   addMember,
+  ApiCallError,
   deleteMyAccount,
   removeMember,
   resetMemberPassword,
@@ -51,19 +52,31 @@ export function SchoolAdmin({ myUserId }: { myUserId?: string }) {
   const [myPassword, setMyPassword] = useState("");
   const emptyStaff = { full_name: "", email: "", password: "", role: "staff" as "admin" | "staff" };
   const [staff, setStaff] = useState(emptyStaff);
+  // Set when the email belongs to someone who registered their own empty school by mistake.
+  const [joinPrompt, setJoinPrompt] = useState<string | null>(null);
 
   const refresh = () => qc.invalidateQueries({ queryKey: ["school"] });
   const onError = (e: Error) => toast.error(e.message);
 
   const add = useMutation({
-    mutationFn: () => addMember(staff),
-    onSuccess: () => {
-      toast.success(`${staff.full_name} can now sign in with ${staff.email}`);
+    mutationFn: (moveExisting: boolean) => addMember({ ...staff, move_existing: moveExisting }),
+    onSuccess: (r) => {
+      toast.success(
+        r.moved
+          ? `${staff.full_name || staff.email} joined your school. They sign in with their own existing password.`
+          : `${staff.full_name} can now sign in with ${staff.email}`,
+      );
       setAdding(false);
+      setJoinPrompt(null);
       setStaff(emptyStaff);
       refresh();
     },
-    onError,
+    onError: (e: Error) => {
+      if (e instanceof ApiCallError && e.code === "existing_user_can_join") {
+        setAdding(false); // show the question on its own, not over the form
+        setJoinPrompt(e.message);
+      } else onError(e);
+    },
   });
   const resetPassword = useMutation({
     mutationFn: () => resetMemberPassword(resetFor!.user_id, newPassword),
@@ -239,6 +252,7 @@ export function SchoolAdmin({ myUserId }: { myUserId?: string }) {
               aria-label="Staff password"
               type="text"
               placeholder="Password (at least 6 characters)"
+              aria-describedby="staff-password-hint"
               autoComplete="off"
               value={staff.password}
               onChange={(e) => setStaff({ ...staff, password: e.target.value })}
@@ -251,17 +265,20 @@ export function SchoolAdmin({ myUserId }: { myUserId?: string }) {
               />
               Also make them an admin (can manage staff and delete records)
             </label>
+            <p id="staff-password-hint" className="text-xs text-muted-foreground">
+              Already registered with this email? Leave the password empty: they keep their own.
+            </p>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setAdding(false)}>
               Cancel
             </Button>
             <Button
-              onClick={() => add.mutate()}
+              onClick={() => add.mutate(false)}
               disabled={
                 staff.full_name.trim().length < 2 ||
                 !staff.email.includes("@") ||
-                staff.password.length < 6 ||
+                (staff.password.length > 0 && staff.password.length < 6) ||
                 add.isPending
               }
             >
@@ -300,6 +317,19 @@ export function SchoolAdmin({ myUserId }: { myUserId?: string }) {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={!!joinPrompt} onOpenChange={(o) => !o && setJoinPrompt(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>This email already has a login</AlertDialogTitle>
+            <AlertDialogDescription>{joinPrompt}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={() => add.mutate(true)}>Add to my school</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <AlertDialog open={!!removeFor} onOpenChange={(o) => !o && setRemoveFor(null)}>
         <AlertDialogContent>

@@ -20,6 +20,16 @@ export interface SchoolInfo {
   platform_admin?: boolean;
 }
 
+/** An API error with the server's code (e.g. "existing_user_can_join"). */
+export class ApiCallError extends Error {
+  constructor(
+    message: string,
+    public code: string,
+  ) {
+    super(message);
+  }
+}
+
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   const base = (import.meta.env["VITE_SUPABASE_URL"] as string).replace(/\/+$/, "");
   const { data } = await supabase.auth.getSession();
@@ -31,8 +41,8 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
       ...(init.headers ?? {}),
     },
   });
-  const body = (await res.json().catch(() => ({}))) as { message?: string };
-  if (!res.ok) throw new Error(body.message || "Something went wrong");
+  const body = (await res.json().catch(() => ({}))) as { message?: string; code?: string };
+  if (!res.ok) throw new ApiCallError(body.message || "Something went wrong", body.code ?? "");
   return body as T;
 }
 
@@ -47,8 +57,10 @@ export const addMember = (member: {
   email: string;
   password: string;
   role: "admin" | "staff";
+  /** Confirmed: bring an existing login (only member of an empty school) into this school. */
+  move_existing?: boolean;
 }) =>
-  call<{ ok: true; user_id: string }>("/api/school/members", {
+  call<{ ok: true; user_id: string; moved?: boolean }>("/api/school/members", {
     method: "POST",
     body: JSON.stringify(member),
   });
